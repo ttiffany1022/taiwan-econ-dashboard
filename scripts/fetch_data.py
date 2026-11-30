@@ -203,9 +203,26 @@ def build_cpi():
     )
 
 
+def month_end_rate(changes: list[list], months: list[str]) -> list[list]:
+    """Rate in force at the end of each month, from a list of [YYYY-MM-DD, rate] change dates."""
+    out = []
+    for m in months:
+        in_force = [r for dte, r in changes if dte <= f"{m}-31"]
+        if in_force:
+            out.append([m, in_force[-1]])
+    return out
+
+
 def build_rates():
-    d, u1 = cbc("EG2AM01en", "Discount rate")
+    # EG28D01en lists each discount-rate change with its effective date and 3 decimals
+    # (the monthly table EG2AM01en rounds 1.875 to 1.88, so it is not used).
+    chg, u1 = cbc("EG28D01en", "Discount")
     b, u2 = cbc("EG43M01en", "Bond market-10-year gov't bond rates in secondary market")
+    now = datetime.now(TAIPEI)
+    months = [f"{y}-{mo:02d}" for y in range(START_YEAR, now.year + 1) for mo in range(1, 13)
+              if (y, mo) <= (now.year, now.month)]
+    months = [m for m in months if m <= max(b[-1][0], chg[-1][0][:7])]
+    d = month_end_rate(chg, months)
     return dict(
         lines=[
             dict(name="CBC discount rate", points=clip(d)),
@@ -274,10 +291,10 @@ SERIES = [
     dict(id="rates", build=build_rates, chart="line",
          title="Policy rate and 10-year bond yield",
          unit="% per annum",
-         frequency="Monthly (discount rate in force; 10-year yield in the secondary market)",
-         source="Central Bank of the Republic of China (Taiwan), statistical database tables EG2A and EG43",
+         frequency="Monthly (discount rate in force at month end; 10-year government bond yield in the secondary market)",
+         source="Central Bank of the Republic of China (Taiwan), statistical database tables EG28 (discount rate changes) and EG43 (capital market rates)",
          source_page=CBC_PAGE,
-         transform="None.",
+         transform="Discount rate: the dashboard converts CBC's list of rate-change dates into the rate in force at each month end. Bond yield: none.",
          why="How is the central bank responding?"),
     dict(id="fx", build=build_fx, chart="line",
          title="New Taiwan dollar exchange rate",
