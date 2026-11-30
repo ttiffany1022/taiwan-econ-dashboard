@@ -18,3 +18,8 @@ assert f.yoy([["2025-10",418573],["2026-10",440148]],12) == [["2026-10",5.15]]
 # missing base month -> no value, not a shifted comparison
 assert f.yoy([["2025-09",1],["2026-10",2]],12) == []
 print("all parser tests passed")
+
+# month-end rate in force from change dates (CBC EG28D01en style)
+chg = [["2023-03-24",1.875],["2024-03-22",2.0]]
+assert f.month_end_rate(chg, ["2023-02","2023-03","2024-02","2024-03","2024-04"]) == [["2023-03",1.875],["2024-02",1.875],["2024-03",2.0],["2024-04",2.0]]
+print("month-end rate test passed")
