@@ -1,0 +1,55 @@
+name: Refresh Taiwan dashboard
+
+on:
+  schedule:
+    # Every day at 09:23 UTC = 17:23 Taipei, after DGBAS / MOF / MOEA 16:00 releases.
+    - cron: "23 9 * * *"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths-ignore: ["data/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: refresh-and-deploy
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Unit tests for the parsers
+        run: python tests/test_parse.py
+
+      - name: Fetch latest data from DGBAS and CBC APIs
+        run: python scripts/fetch_data.py
+
+      - name: Commit refreshed data and log
+        run: |
+          git config user.name  "dashboard-bot"
+          git config user.email "dashboard-bot@users.noreply.github.com"
+          git add data/
+          git commit -m "Data refresh $(date -u +'%Y-%m-%dT%H:%MZ')" || echo "nothing to commit"
+          git push
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
