@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taiwan Economy Monitor</title>
+<link rel="icon" href="data:,">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e3e3e0;
+  --grid: #ececea;
+  --axis: #b9b9b5;
+  --zero: #8f8f8a;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --ref: #8f8f8a;
+  --good: #0aac23;
+  --critical: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --border: #2c2c2c;
+    --grid: #262626;
+    --axis: #4a4a4a;
+    --zero: #7a7a7a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --ref: #7a7a7a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  background: var(--surface-0); color: var(--text-primary);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, "PingFang TC", sans-serif;
+  min-height: 100vh; padding: 28px 20px 60px;
+}
+.wrap { max-width: 1240px; margin: 0 auto; }
+header h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
+header .q { font-size: 17px; color: var(--text-secondary); margin: 0 0 18px; max-width: 900px; }
+.status {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;
+  margin-bottom: 18px;
+}
+.status > div { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+.status .k { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); }
+.status .v { font-size: 15px; font-weight: 600; }
+.status .v small { font-weight: 400; color: var(--text-secondary); }
+.dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align: 1px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+.tile .k { font-size: 12px; color: var(--text-secondary); }
+.tile .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .d { font-size: 12px; color: var(--text-secondary); }
+.controls { display: flex; gap: 8px; align-items: center; margin: 6px 0 14px; flex-wrap: wrap; }
+.controls span { font-size: 13px; color: var(--text-secondary); margin-right: 4px; }
+.controls button {
+  font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+}
+.controls button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 16px; }
+@media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px 12px; }
+.card h2 { font-size: 17px; margin: 0; }
+.card .why { font-size: 13px; color: var(--text-secondary); margin: 2px 0 8px; }
+.card .stale { font-size: 12px; color: var(--critical); font-weight: 600; }
+.chart-box { position: relative; height: 260px; }
+dl.meta { display: grid; grid-template-columns: 128px 1fr; gap: 3px 10px; font-size: 12.5px; margin: 10px 0 4px; }
+dl.meta dt { color: var(--text-secondary); }
+dl.meta dd { margin: 0; }
+dl.meta a { color: var(--text-primary); }
+details { font-size: 12.5px; margin-top: 6px; }
+details summary { cursor: pointer; color: var(--text-secondary); }
+table { border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; width: 100%; }
+th, td { text-align: right; padding: 2px 8px; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+footer { margin-top: 26px; font-size: 12.5px; color: var(--text-secondary); max-width: 900px; }
+footer a { color: var(--text-secondary); }
+.err { padding: 20px; background: var(--surface-1); border: 1px solid var(--critical); border-radius: 10px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <header>
+    <h1>Taiwan Economy Monitor</h1>
+    <p class="q" id="question">Loading…</p>
+  </header>
+
+  <section class="status" aria-label="Refresh status">
+    <div><div class="k">Last successful data refresh</div><div class="v" id="refreshed">…</div></div>
+    <div><div class="k">Last refresh attempt</div><div class="v" id="attempt">…</div></div>
+    <div><div class="k">Refresh schedule</div><div class="v">Daily, 17:23 Taipei <small>(09:23 UTC, GitHub Actions)</small></div></div>
+  </section>
+
+  <section class="tiles" id="tiles" aria-label="Latest readings"></section>
+
+  <div class="controls" role="group" aria-label="Time range">
+    <span>Time range</span>
+    <button data-range="2015" aria-pressed="true">Since 2015</button>
+    <button data-range="5">Last 5 years</button>
+    <button data-range="2">Last 2 years</button>
+  </div>
+
+  <main class="grid" id="charts"></main>
+
+  <footer>
+    <p><strong>How to read the dates.</strong> “Last successful data refresh” is when the dashboard last pulled every series from the official APIs.
+    Each chart’s “Latest observation” is the most recent period the source agency has published. The two differ because agencies publish
+    with a lag (for example, October data released in November).</p>
+    <p><strong>Exchange-rate convention.</strong> The NT dollar is quoted as NT$ per US$1. A higher number means a weaker NT dollar.</p>
+    <p>Data: DGBAS National Statistics database API (nstatdb.dgbas.gov.tw) and Central Bank of the R.O.C. (Taiwan) data API (cpx.cbc.gov.tw).
+    Raw data: <a href="data/data.json">data.json</a> · Refresh log: <a href="data/refresh_log.csv">refresh_log.csv</a></p>
+  </footer>
+</div>
+</div>
+
+<script>
+const css = n => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(n).trim();
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmtPeriod(p) {
+  let m;
+  if ((m = p.match(/^(\d{4})-(\d{2})-(\d{2})$/))) return `${+m[3]} ${MON[+m[2]-1]} ${m[1]}`;
+  if ((m = p.match(/^(\d{4})-(\d{2})$/))) return `${MON[+m[2]-1]} ${m[1]}`;
+  if ((m = p.match(/^(\d{4})-Q(\d)$/))) return `Q${m[2]} ${m[1]}`;
+  return p;
+}
+function fmtTime(iso) {
+  if (!iso) return 'never';
+  const d = new Date(iso);
+  const tpe = d.toLocaleString('en-GB', { timeZone: 'Asia/Taipei', year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+  const utc = d.toISOString().slice(0,16).replace('T',' ');
+  return `${tpe} Taipei <small>(${utc} UTC)</small>`;
+}
+const fmtNum = (v, dp=2) => v == null ? '–' : v.toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp});
+const SERIES_VARS = ['--series-1','--series-2','--series-3'];
+
+// Vertical crosshair at the hovered x position.
+const crosshair = {
+  id: 'crosshair',
+  afterDatasetsDraw(chart) {
+    const a = chart.tooltip?.getActiveElements?.();
+    if (!a || !a.length) return;
+    const x = a[0].element.x, {top, bottom} = chart.chartArea, ctx = chart.ctx;
+    ctx.save(); ctx.strokeStyle = css('--axis'); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke(); ctx.restore();
+  }
+};
+
+let DATA, RANGE = '2015';
+const charts = {};
+
+function cutoff(s) {
+  if (RANGE === '2015') return '2015';
+  // use the latest observation of this series as the anchor
+  const last = s.latest_observation || '';
+  const y = parseInt(last.slice(0,4), 10) - parseInt(RANGE, 10);
+  return `${y}${last.slice(4)}`;
+}
+
+function buildChart(s) {
+  const from = cutoff(s);
+  // union of periods across lines, filtered by the range
+  const labels = [...new Set(s.lines.flatMap(l => l.points.map(p => p[0])))].filter(p => p >= from).sort();
+  const datasets = s.lines.map((ln, i) => {
+    const map = new Map(ln.points);
+    const color = css(SERIES_VARS[i]);
+    const base = { label: ln.name, data: labels.map(p => map.has(p) ? map.get(p) : null), borderColor: color, backgroundColor: color };
+    if (s.chart === 'bar') return { ...base, type: 'bar', borderRadius: 4, borderSkipped: 'start', barPercentage: 0.8, categoryPercentage: 0.9 };
+    return { ...base, type: 'line', borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+             pointHoverBorderColor: css('--surface-1'), tension: 0, spanGaps: s.id === 'fx', stepped: ln.name === 'CBC discount rate' ? 'before' : false };
+  });
+  if (s.id === 'cpi') {
+    datasets.push({ type: 'line', label: '2% reference', data: labels.map(() => 2), borderColor: css('--ref'),
+                    borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 });
+  }
+  const yoyLike = /% change/.test(s.unit);
+  const multi = datasets.length > 1;
+  return {
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: multi, position: 'top', align: 'start',
+                  labels: { color: css('--text-primary'), boxWidth: 14, boxHeight: 3, font: { size: 12 } } },
+        tooltip: {
+          backgroundColor: css('--surface-1'), titleColor: css('--text-primary'), bodyColor: css('--text-primary'),
+          borderColor: css('--border'), borderWidth: 1, padding: 10, boxWidth: 10, boxHeight: 3,
+          filter: it => it.raw != null,
+          callbacks: {
+            title: items => fmtPeriod(items[0].label),
+            label: it => `${it.dataset.label}: ${fmtNum(it.raw, s.id === 'fx' ? 3 : 2)}${s.id === 'fx' ? '' : (yoyLike || /%/.test(s.unit) ? '%' : '')}`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, border: { color: css('--axis') },
+             ticks: { color: css('--text-secondary'), maxRotation: 0, autoSkip: true, maxTicksLimit: 7, font: { size: 11 },
+                      callback(v) { return fmtPeriod(this.getLabelForValue(v)); } } },
+        y: { border: { display: false },
+             grid: { color: ctx => (yoyLike && ctx.tick.value === 0) ? css('--zero') : css('--grid'),
+                     lineWidth: ctx => (yoyLike && ctx.tick.value === 0) ? 1.25 : 1 },
+             ticks: { color: css('--text-secondary'), font: { size: 11 }, maxTicksLimit: 6,
+                      callback: v => s.id === 'fx' ? v.toFixed(1) : `${v}${/%/.test(s.unit) || yoyLike ? '%' : ''}` } }
+      }
+    },
+    plugins: [crosshair]
+  };
+}
+
+function tableHTML(s) {
+  const periods = [...new Set(s.lines.flatMap(l => l.points.map(p => p[0])))].sort().slice(-12).reverse();
+  const maps = s.lines.map(l => new Map(l.points));
+  return `<table><thead><tr><th>Period</th>${s.lines.map(l => `<th>${l.name}</th>`).join('')}</tr></thead><tbody>` +
+    periods.map(p => `<tr><td>${fmtPeriod(p)}</td>${maps.map(m => `<td>${fmtNum(m.get(p), s.id === 'fx' ? 3 : 2)}</td>`).join('')}</tr>`).join('') +
+    `</tbody></table>`;
+}
+
+function csvHref(s) {
+  const periods = [...new Set(s.lines.flatMap(l => l.points.map(p => p[0])))].sort();
+  const maps = s.lines.map(l => new Map(l.points));
+  const rows = [['period', ...s.lines.map(l => `"${l.name}"`)].join(',')]
+    .concat(periods.map(p => [p, ...maps.map(m => m.get(p) ?? '')].join(',')));
+  return 'data:text/csv;charset=utf-8,' + encodeURIComponent(rows.join('\n'));
+}
+
+function render() {
+  const root = document.getElementById('charts');
+  root.innerHTML = '';
+  for (const s of DATA.series) {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.innerHTML = `
+      <h2>${s.title}</h2>
+      <p class="why">${s.why}</p>
+      ${s.status !== 'ok' ? `<p class="stale">⚠ Not updated in the last run (source unreachable). Showing data retrieved ${s.retrieved_at_utc ? s.retrieved_at_utc.slice(0,10) : 'earlier'}.</p>` : ''}
+      <div class="chart-box"><canvas aria-label="${s.title} chart" role="img"></canvas></div>
+      <dl class="meta">
+        <dt>Latest observation</dt><dd><strong>${s.latest_observation ? fmtPeriod(s.latest_observation) : '–'}</strong></dd>
+        <dt>Units</dt><dd>${s.unit}</dd>
+        <dt>Frequency</dt><dd>${s.frequency}</dd>
+        <dt>Source</dt><dd><a href="${s.source_page}" target="_blank" rel="noopener">${s.source}</a></dd>
+        <dt>Transformation</dt><dd>${s.transform}</dd>
+        <dt>Sample shown</dt><dd>${s.lines[0]?.points?.length ? fmtPeriod(s.lines[0].points[0][0]) : '–'} to latest</dd>
+      </dl>
+      <details><summary>Data table (last 12 periods) · <a href="${csvHref(s)}" download="taiwan_${s.id}.csv">download CSV</a> · <a href="${s.api_urls[0] || '#'}" target="_blank" rel="noopener">API query</a></summary>${tableHTML(s)}</details>`;
+    root.appendChild(card);
+    const cfg = buildChart(s);
+    charts[s.id] = new Chart(card.querySelector('canvas'), { type: s.chart === 'bar' ? 'bar' : 'line', ...cfg });
+  }
+}
+
+function tiles() {
+  const pick = (id, i=0) => { const s = DATA.series.find(x => x.id === id); const pts = s?.lines[i]?.points || []; return [pts.at(-1), pts.at(-2), s]; };
+  const defs = [
+    ['gdp', 0, 'Real GDP growth', v => `${fmtNum(v,2)}%`],
+    ['exports', 0, 'Exports, y/y', v => `${fmtNum(v,1)}%`],
+    ['ip', 1, 'ICT production, y/y', v => `${fmtNum(v,1)}%`],
+    ['retail', 0, 'Retail sales, y/y', v => `${fmtNum(v,1)}%`],
+    ['unemp', 0, 'Unemployment', v => `${fmtNum(v,2)}%`],
+    ['cpi', 0, 'CPI inflation', v => `${fmtNum(v,2)}%`],
+    ['rates', 0, 'CBC discount rate', v => `${fmtNum(v,3)}%`],
+    ['fx', 0, 'NT$ per US$', v => fmtNum(v,3)],
+  ];
+  document.getElementById('tiles').innerHTML = defs.map(([id, i, k, f]) => {
+    const [last, prev] = pick(id, i);
+    if (!last) return '';
+    return `<div class="tile"><div class="k">${k}</div><div class="v">${f(last[1])}</div><div class="d">${fmtPeriod(last[0])}${prev ? ` · prev ${f(prev[1])}` : ''}</div></div>`;
+  }).join('');
+}
+
+document.querySelectorAll('.controls button').forEach(b => b.addEventListener('click', () => {
+  RANGE = b.dataset.range;
+  document.querySelectorAll('.controls button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  for (const s of DATA.series) { const c = charts[s.id]; const cfg = buildChart(s); c.data = cfg.data; c.update(); }
+}));
+
+fetch('data/data.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
+  DATA = d;
+  document.getElementById('question').textContent = 'Question: ' + d.question;
+  const ok = d.last_refresh_status === 'success';
+  document.getElementById('refreshed').innerHTML = fmtTime(d.last_successful_refresh_utc);
+  document.getElementById('attempt').innerHTML =
+    `<span class="dot" style="background:var(${ok ? '--good' : '--critical'})"></span>${ok ? 'Success' : d.last_refresh_status}<br>${fmtTime(d.last_attempt_utc)}`;
+  tiles(); render();
+}).catch(e => {
+  document.getElementById('charts').innerHTML = `<div class="err">Could not load data/data.json: ${e}</div>`;
+});
+</script>
+</body>
+</html>
