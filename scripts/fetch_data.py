@@ -33,23 +33,27 @@ DGBAS_API = "https://nstatdb.dgbas.gov.tw/dgbasAll/webMain.aspx?sdmx/{table}/{ke
 DGBAS_PAGE = "https://nstatdb.dgbas.gov.tw/dgbasall/webMain.aspx?sys=210&funid={table}"
 CBC_API = "https://cpx.cbc.gov.tw/API/DataAPI/Get?FileName={code}"
 CBC_PAGE = "https://cpx.cbc.gov.tw/Tables/Index?Lang=en"
+CBC_FX_PAGE = "https://www.cbc.gov.tw/en/lp-700-2-1-60.html"   # latest 60 daily closing rates
 
 UA = "Mozilla/5.0 (taiwan-econ-dashboard; GitHub Actions; +https://github.com)"
 
 
 # ----------------------------------------------------------------- HTTP ----
-def http_get_json(url: str, tries: int = 4) -> dict:
+def http_get_text(url: str, tries: int = 4) -> str:
     last = None
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json,*/*"})
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json,text/html,*/*"})
             with urllib.request.urlopen(req, timeout=90) as r:
-                raw = r.read().decode("utf-8-sig")
-            return json.loads(raw)
-        except Exception as e:  # network, TLS or JSON error -> retry
+                return r.read().decode("utf-8-sig")
+        except Exception as e:  # network or TLS error -> retry
             last = e
             time.sleep(5 * (i + 1))
     raise RuntimeError(f"GET failed after {tries} tries: {url} :: {last!r}")
+
+
+def http_get_json(url: str, tries: int = 4) -> dict:
+    return json.loads(http_get_text(url, tries))
 
 
 # -------------------------------------------------------------- parsing ----
@@ -110,6 +114,12 @@ def parse_cbc(j: dict, col_name: str) -> list[list]:
             out.append([norm_period(row[0]), val])
     out.sort(key=lambda x: x[0])
     return out
+
+
+def parse_cbc_fx_page(html: str) -> list[list]:
+    """CBC website table 'NT$/US$ Closing Rate' -> [[YYYY-MM-DD, rate], ...] sorted by date."""
+    rows = re.findall(r"(\d{4})/(\d{2})/(\d{2})</span></td>\s*<td[^>]*><span>([\d.]+)</span>", html)
+    return sorted([[f"{y}-{m}-{d}", float(v)] for y, m, d, v in rows])
 
 
 # --------------------------------------------------------- transforms ----
@@ -235,7 +245,17 @@ def build_rates():
 def build_fx():
     col = "Spot exchange rates of the N.T. dollar against the U.S. dollar-Interbank closing rate"
     pts, url = cbc("EG51D01en", col)
-    return dict(lines=[dict(name="NTD per USD", points=clip(pts))], api_urls=[url])
+    # The API table is updated once a month; the CBC website lists the latest
+    # daily closing rates. Append only dates after the API's last date.
+    urls = [url]
+    try:
+        recent = parse_cbc_fx_page(http_get_text(CBC_FX_PAGE, tries=2))
+        last = pts[-1][0]
+        pts = pts + [x for x in recent if x[0] > last]
+        urls.append(CBC_FX_PAGE)
+    except Exception as e:
+        print("note: CBC website daily page not used:", e, flush=True)
+    return dict(lines=[dict(name="NTD per USD", points=clip(pts))], api_urls=urls)
 
 
 # Static metadata shown on the dashboard for every chart.
@@ -299,8 +319,8 @@ SERIES = [
     dict(id="fx", build=build_fx, chart="line",
          title="New Taiwan dollar exchange rate",
          unit="NT$ per 1 US$ (interbank closing rate). Higher = weaker NT dollar",
-         frequency="Daily (business days). CBC updates this table monthly, so the latest point can trail by a few weeks",
-         source="Central Bank of the Republic of China (Taiwan), statistical database table EG51",
+         frequency="Daily (business days)",
+         source="Central Bank of the Republic of China (Taiwan): statistical database table EG51 (history), plus the CBC website daily closing-rate page for days after the table's monthly update",
          source_page=CBC_PAGE,
          transform="None. Quotation is NT$ per US$ (indirect for the US dollar, direct for Taiwan): a rise means the NT dollar depreciated.",
          why="Is the trade surplus pushing up the currency?"),
