@@ -23,3 +23,14 @@ print("all parser tests passed")
 chg = [["2023-03-24",1.875],["2024-03-22",2.0]]
 assert f.month_end_rate(chg, ["2023-02","2023-03","2024-02","2024-03","2024-04"]) == [["2023-03",1.875],["2024-02",1.875],["2024-03",2.0],["2024-04",2.0]]
 print("month-end rate test passed")
+
+# CBC website daily closing-rate table (HTML observed 2026-12-01)
+html = '''<tr>
+                    <td data-th="Date"><span>2026/11/30</span></td>
+                    <td data-th="NTD/USD"><span>32.946</span></td>
+                  </tr>
+                  <tr>
+                    <td data-th="Date"><span>2026/11/27</span></td>
+                    <td data-th="NTD/USD"><span>32.935</span></td>'''
+assert f.parse_cbc_fx_page(html) == [["2026-11-27",32.935],["2026-11-30",32.946]]
+print("CBC website parser test passed")
