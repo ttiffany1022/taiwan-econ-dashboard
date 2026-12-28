@@ -33,3 +33,4 @@ run_utc,status,run_id,series_status_and_latest_observation
 2026-12-25T16:43:09+00:00,success,51816361944,gdp=ok@2026-Q3 exports=ok@2026-11 ip=ok@2026-11 retail=ok@2026-11 unemp=ok@2026-11 cpi=ok@2026-11 rates=ok@2026-10 fx=ok@2026-12-24
 2026-12-26T15:47:25+00:00,success,51970421993,gdp=ok@2026-Q3 exports=ok@2026-11 ip=ok@2026-11 retail=ok@2026-11 unemp=ok@2026-11 cpi=ok@2026-11 rates=ok@2026-10 fx=ok@2026-12-24
 2026-12-27T16:23:44+00:00,success,52137106488,gdp=ok@2026-Q3 exports=ok@2026-11 ip=ok@2026-11 retail=ok@2026-11 unemp=ok@2026-11 cpi=ok@2026-11 rates=ok@2026-10 fx=ok@2026-12-24
+2026-12-28T20:12:43+00:00,success,52376419795,gdp=ok@2026-Q3 exports=ok@2026-11 ip=ok@2026-11 retail=ok@2026-11 unemp=ok@2026-11 cpi=ok@2026-11 rates=ok@2026-10 fx=ok@2026-12-28
